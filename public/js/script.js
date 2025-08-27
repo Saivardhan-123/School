@@ -30,8 +30,28 @@ let googleMapsApiKey = '';
 document.addEventListener('DOMContentLoaded', function() {
     initializeNavigation();
     initializeForms();
+    initializeMapControls();
     loadGoogleMapsConfig();
 });
+
+// Initialize map control buttons
+function initializeMapControls() {
+    const showAllBtn = document.getElementById('show-all-schools');
+    const findNearestBtn = document.getElementById('find-nearest');
+    const clearMapBtn = document.getElementById('clear-map');
+    
+    if (showAllBtn) {
+        showAllBtn.addEventListener('click', showAllSchools);
+    }
+    
+    if (findNearestBtn) {
+        findNearestBtn.addEventListener('click', findNearestSchool);
+    }
+    
+    if (clearMapBtn) {
+        clearMapBtn.addEventListener('click', clearMap);
+    }
+}
 
 // Navigation functionality
 function initializeNavigation() {
@@ -45,8 +65,25 @@ function initializeNavigation() {
     navLinks.forEach(link => {
         link.addEventListener('click', (e) => {
             e.preventDefault();
+            
+            // Remove active class from all links
+            navLinks.forEach(l => l.classList.remove('active'));
+            
+            // Add active class to clicked link
+            link.classList.add('active');
+            
+            // Get target section
             const targetSection = link.getAttribute('data-section');
+            
+            // Show target section
             showSection(targetSection);
+            
+            // Initialize map if map view is shown and not already initialized
+            if (targetSection === 'map-view' && googleMapsApiKey && !map) {
+                setTimeout(() => {
+                    initMap();
+                }, 100);
+            }
             
             // Close mobile menu
             navMenu.classList.remove('active');
@@ -360,7 +397,7 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// Fetch Google Maps API key and initialize map
+// Fetch Google Maps API key and load Google Maps dynamically
 async function loadGoogleMapsConfig() {
     try {
         const response = await fetch('/api/config');
@@ -372,15 +409,34 @@ async function loadGoogleMapsConfig() {
             return;
         }
         
-        // Update the Google Maps script src with the API key
-        const script = document.querySelector('script[src*="maps.googleapis.com"]');
-        if (script) {
-            script.src = script.src.replace('key=&', `key=${googleMapsApiKey}&`);
-        }
+        // Load Google Maps script dynamically with proper async loading
+        loadGoogleMapsScript();
     } catch (error) {
         console.error('Error loading config:', error);
         updateMapInfo('Error loading Google Maps configuration.');
     }
+}
+
+// Load Google Maps script dynamically
+function loadGoogleMapsScript() {
+    // Remove existing script if any
+    const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
+    if (existingScript) {
+        existingScript.remove();
+    }
+    
+    // Create new script element with proper async loading
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&libraries=geometry&loading=async&callback=initMap`;
+    script.async = true;
+    script.defer = true;
+    
+    // Handle script loading errors
+    script.onerror = function() {
+        updateMapInfo('Error loading Google Maps. Please check your API key and internet connection.');
+    };
+    
+    document.head.appendChild(script);
 }
 
 // Initialize Google Map
@@ -390,7 +446,14 @@ function initMap() {
         return;
     }
     
-    map = new google.maps.Map(document.getElementById('map'), {
+    // Check if map container exists (correct ID: school-map)
+    const mapElement = document.getElementById('school-map');
+    if (!mapElement) {
+        console.log('Map container not found, will initialize when map view is shown');
+        return;
+    }
+    
+    map = new google.maps.Map(mapElement, {
         center: { lat: 28.6139, lng: 77.2090 }, // Default to Delhi
         zoom: 10,
         mapTypeId: google.maps.MapTypeId.ROADMAP
