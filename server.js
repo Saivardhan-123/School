@@ -10,8 +10,13 @@ let useDatabase = false;
 
 try {
   db = require("./db");
-  useDatabase = true;
-  console.log("✅ Using MySQL Database");
+  if (db) {
+    useDatabase = true;
+    console.log("✅ Using MySQL Database");
+  } else {
+    console.log("⚠️ Database not available, using in-memory storage");
+    useDatabase = false;
+  }
 } catch (error) {
   console.log("⚠️ Database not available, using in-memory storage");
   useDatabase = false;
