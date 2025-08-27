@@ -259,9 +259,9 @@
 	"variable": [
 		{
 			"key": "baseUrl",
-			"value": "http://localhost:3000",
+			"value": "https://school-management-api.onrender.com",
 			"type": "string",
-			"description": "Base URL for the School Management API"
+			"description": "Base URL for the School Management API on Render"
 		}
 	]
 }

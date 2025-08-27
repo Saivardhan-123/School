@@ -2,8 +2,53 @@ require('dotenv').config();
 const express = require("express");
 const bodyParser = require("body-parser");
 const cors = require("cors");
-const db = require("./db");
 const path = require("path");
+
+// In-memory database for demo deployment
+let schools = [
+  {
+    id: 1,
+    name: 'Delhi Public School',
+    address: 'Sector 45, Gurgaon, Haryana',
+    latitude: 28.4595,
+    longitude: 77.0266,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 2,
+    name: 'Ryan International School',
+    address: 'Vasant Kunj, New Delhi',
+    latitude: 28.5200,
+    longitude: 77.1500,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 3,
+    name: 'Modern School',
+    address: 'Barakhamba Road, New Delhi',
+    latitude: 28.6139,
+    longitude: 77.2090,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 4,
+    name: 'St. Columba School',
+    address: 'Ashok Place, New Delhi',
+    latitude: 28.6304,
+    longitude: 77.2177,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 5,
+    name: 'The Shri Ram School',
+    address: 'Moulsari Avenue, DLF Phase III, Gurgaon',
+    latitude: 28.4743,
+    longitude: 77.1122,
+    created_at: new Date().toISOString()
+  }
+];
+
+let nextSchoolId = schools.length + 1;
 
 
 const app = express();
@@ -16,6 +61,9 @@ app.use(cors({
 }));
 
 app.use(bodyParser.json());
+
+// Serve static files from public directory
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Enhanced error handling middleware
 app.use((err, req, res, next) => {
@@ -68,23 +116,27 @@ app.post("/addSchool", (req, res) => {
       return res.status(400).json({ error: "Longitude must be between -180 and 180" });
     }
 
-    const sql = "INSERT INTO schools (name, address, latitude, longitude) VALUES (?, ?, ?, ?)";
-    db.query(sql, [name.trim(), address.trim(), lat, lon], (err, result) => {
-      if (err) {
-        console.error('Database error:', err);
-        return res.status(500).json({ error: "Failed to add school to database" });
+    const newSchool = {
+      id: nextSchoolId++,
+      name: name.trim(),
+      address: address.trim(),
+      latitude: lat,
+      longitude: lon,
+      created_at: new Date().toISOString()
+    };
+
+    schools.push(newSchool);
+
+    res.status(201).json({ 
+      message: "School added successfully", 
+      schoolId: newSchool.id,
+      school: {
+        id: newSchool.id,
+        name: newSchool.name,
+        address: newSchool.address,
+        latitude: newSchool.latitude,
+        longitude: newSchool.longitude
       }
-      res.status(201).json({ 
-        message: "School added successfully", 
-        schoolId: result.insertId,
-        school: {
-          id: result.insertId,
-          name: name.trim(),
-          address: address.trim(),
-          latitude: lat,
-          longitude: lon
-        }
-      });
     });
   } catch (error) {
     console.error('Server error:', error);
@@ -119,43 +171,35 @@ app.get("/listSchools", (req, res) => {
       return res.status(400).json({ error: "Longitude must be between -180 and 180" });
     }
 
-    const sql = "SELECT * FROM schools";
-    db.query(sql, (err, results) => {
-      if (err) {
-        console.error('Database error:', err);
-        return res.status(500).json({ error: "Failed to fetch schools from database" });
-      }
+    // Calculate distance using Haversine formula
+    const haversine = (lat1, lon1, lat2, lon2) => {
+      const toRad = x => (x * Math.PI) / 180;
+      const R = 6371; // Earth radius in km
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    };
 
-      // Calculate distance using Haversine formula
-      const haversine = (lat1, lon1, lat2, lon2) => {
-        const toRad = x => (x * Math.PI) / 180;
-        const R = 6371; // Earth radius in km
-        const dLat = toRad(lat2 - lat1);
-        const dLon = toRad(lon2 - lon1);
-        const a =
-          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-          Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-      };
+    // Attach distance to each school
+    const schoolsWithDistance = schools.map(school => ({
+      ...school,
+      distance: parseFloat(haversine(userLat, userLon, school.latitude, school.longitude).toFixed(2))
+    }));
 
-      // Attach distance to each school
-      const schoolsWithDistance = results.map(school => ({
-        ...school,
-        distance: parseFloat(haversine(userLat, userLon, school.latitude, school.longitude).toFixed(2))
-      }));
+    // Sort by distance (closest first)
+    schoolsWithDistance.sort((a, b) => a.distance - b.distance);
 
-      // Sort by distance (closest first)
-      schoolsWithDistance.sort((a, b) => a.distance - b.distance);
-
-      res.json({
-        userLocation: {
-          latitude: userLat,
-          longitude: userLon
-        },
-        totalSchools: schoolsWithDistance.length,
-        schools: schoolsWithDistance
-      });
+    res.json({
+      userLocation: {
+        latitude: userLat,
+        longitude: userLon
+      },
+      totalSchools: schoolsWithDistance.length,
+      schools: schoolsWithDistance
     });
   } catch (error) {
     console.error('Server error:', error);
@@ -163,9 +207,15 @@ app.get("/listSchools", (req, res) => {
   }
 });
 
+// Serve the main HTML file for the root route
 app.get("/", (req, res) => {
-    res.send("✅ School Management API is running");
-  });
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// API health check
+app.get("/api/health", (req, res) => {
+  res.json({ message: "✅ School Management API is running", status: "healthy" });
+});
   
 
 // Start server
