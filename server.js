@@ -73,7 +73,7 @@ const app = express();
 
 // Enable CORS for all routes
 app.use(cors({
-  origin: ['http://localhost:5500', 'http://127.0.0.1:5500', 'http://localhost:3000'],
+  origin: ['http://localhost:5500', 'http://127.0.0.1:5500', 'http://localhost:3000', 'http://127.0.0.1:3000'],
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
@@ -139,8 +139,17 @@ app.post("/addSchool", (req, res) => {
       const sql = "INSERT INTO schools (name, address, latitude, longitude) VALUES (?, ?, ?, ?)";
       db.query(sql, [name.trim(), address.trim(), lat, lon], (err, result) => {
         if (err) {
-          console.error('Database error:', err);
-          return res.status(500).json({ error: "Failed to add school to database" });
+          console.error('Database error details:', {
+            message: err.message,
+            code: err.code,
+            errno: err.errno,
+            sqlState: err.sqlState,
+            sqlMessage: err.sqlMessage
+          });
+          return res.status(500).json({ 
+            error: "Failed to add school to database",
+            details: process.env.NODE_ENV === 'development' ? err.message : undefined
+          });
         }
         res.status(201).json({ 
           message: "School added successfully", 
