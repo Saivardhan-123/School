@@ -20,17 +20,17 @@ const findNearestBtn = document.getElementById('find-nearest');
 const clearMapBtn = document.getElementById('clear-map');
 
 // Map variables
-let map = null;
-let userMarker = null;
+let map;
+let userMarker;
 let schoolMarkers = [];
-let userLocation = null;
+let nearestSchoolMarker;
+let googleMapsApiKey = '';
 
 // Initialize app
 document.addEventListener('DOMContentLoaded', function() {
     initializeNavigation();
     initializeForms();
-    initializeMap();
-    loadSchoolCount();
+    loadGoogleMapsConfig();
 });
 
 // Navigation functionality
@@ -360,218 +360,218 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// Initialize map
-function initializeMap() {
-    // Initialize the map centered on Delhi
-    map = L.map('school-map').setView([28.6139, 77.2090], 10);
-    
-    // Add OpenStreetMap tiles
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 18
-    }).addTo(map);
-    
-    // Initialize map controls
-    if (showAllSchoolsBtn) {
-        showAllSchoolsBtn.addEventListener('click', showAllSchoolsOnMap);
-    }
-    
-    if (findNearestBtn) {
-        findNearestBtn.addEventListener('click', findNearestSchoolOnMap);
-    }
-    
-    if (clearMapBtn) {
-        clearMapBtn.addEventListener('click', clearMap);
+// Fetch Google Maps API key and initialize map
+async function loadGoogleMapsConfig() {
+    try {
+        const response = await fetch('/api/config');
+        const config = await response.json();
+        googleMapsApiKey = config.googleMapsApiKey;
+        
+        if (!googleMapsApiKey) {
+            updateMapInfo('⚠️ Google Maps API key not configured. Please add GOOGLE_MAPS_API_KEY to your .env file.');
+            return;
+        }
+        
+        // Update the Google Maps script src with the API key
+        const script = document.querySelector('script[src*="maps.googleapis.com"]');
+        if (script) {
+            script.src = script.src.replace('key=&', `key=${googleMapsApiKey}&`);
+        }
+    } catch (error) {
+        console.error('Error loading config:', error);
+        updateMapInfo('Error loading Google Maps configuration.');
     }
 }
 
+// Initialize Google Map
+function initMap() {
+    if (!googleMapsApiKey) {
+        updateMapInfo('Google Maps API key not available. Please configure your API key.');
+        return;
+    }
+    
+    map = new google.maps.Map(document.getElementById('map'), {
+        center: { lat: 28.6139, lng: 77.2090 }, // Default to Delhi
+        zoom: 10,
+        mapTypeId: google.maps.MapTypeId.ROADMAP
+    });
+    
+    updateMapInfo('Google Maps initialized. Use controls below to interact.');
+}
+
 // Show all schools on map
-async function showAllSchoolsOnMap() {
+async function showAllSchools() {
     try {
-        showLoading(true);
+        const response = await fetch('/listSchools?latitude=28.6139&longitude=77.2090');
+        const data = await response.json();
         
-        // Use default location to get all schools
-        const response = await fetch(`${API_BASE_URL}/listSchools?latitude=28.6139&longitude=77.2090`);
-        const result = await response.json();
-        
-        if (response.ok) {
-            clearSchoolMarkers();
+        if (data.success && data.schools) {
+            clearMap();
             
-            result.schools.forEach(school => {
-                addSchoolMarker(school);
+            const bounds = new google.maps.LatLngBounds();
+            
+            data.schools.forEach(school => {
+                const position = { lat: school.latitude, lng: school.longitude };
+                
+                const marker = new google.maps.Marker({
+                    position: position,
+                    map: map,
+                    title: school.name,
+                    icon: {
+                        url: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+                        scaledSize: new google.maps.Size(32, 32)
+                    }
+                });
+                
+                const infoWindow = new google.maps.InfoWindow({
+                    content: `
+                        <div class="map-popup">
+                            <h3>${school.name}</h3>
+                            <p><i class="fas fa-map-marker-alt"></i> ${school.address}</p>
+                            <p><i class="fas fa-ruler"></i> Distance: ${school.distance ? school.distance.toFixed(2) + ' km' : 'N/A'}</p>
+                        </div>
+                    `
+                });
+                
+                marker.addListener('click', () => {
+                    infoWindow.open(map, marker);
+                });
+                
+                schoolMarkers.push(marker);
+                bounds.extend(position);
             });
             
             // Fit map to show all markers
             if (schoolMarkers.length > 0) {
-                const group = new L.featureGroup(schoolMarkers);
-                map.fitBounds(group.getBounds().pad(0.1));
+                map.fitBounds(bounds);
             }
             
-            updateMapInfo(result.schools.length, 'All schools loaded');
-            showToast(`${result.schools.length} schools displayed on map`, 'success');
-        } else {
-            throw new Error(result.error || 'Failed to fetch schools');
+            updateMapInfo(`Showing ${data.schools.length} schools on the map.`);
         }
     } catch (error) {
-        console.error('Error loading schools on map:', error);
-        showToast(error.message, 'error');
-    } finally {
-        showLoading(false);
+        console.error('Error showing schools:', error);
+        updateMapInfo('Error loading schools on map.');
     }
 }
 
-// Find nearest school on map
-function findNearestSchoolOnMap() {
+// Find nearest school using geolocation
+function findNearestSchool() {
     if (!navigator.geolocation) {
-        showToast('Geolocation is not supported by this browser', 'error');
+        updateMapInfo('Geolocation is not supported by this browser.');
         return;
     }
     
-    showLoading(true);
+    updateMapInfo('Getting your location...');
     
-    navigator.geolocation.getCurrentPosition(
-        async (position) => {
-            userLocation = {
-                lat: position.coords.latitude,
-                lng: position.coords.longitude
-            };
+    navigator.geolocation.getCurrentPosition(async (position) => {
+        const userLat = position.coords.latitude;
+        const userLng = position.coords.longitude;
+        
+        try {
+            const response = await fetch(`/listSchools?latitude=${userLat}&longitude=${userLng}`);
+            const data = await response.json();
             
-            try {
-                const response = await fetch(`${API_BASE_URL}/listSchools?latitude=${userLocation.lat}&longitude=${userLocation.lng}`);
-                const result = await response.json();
+            if (data.success && data.schools && data.schools.length > 0) {
+                clearMap();
                 
-                if (response.ok) {
-                    clearMap();
-                    
-                    // Add user location marker
-                    addUserMarker(userLocation.lat, userLocation.lng);
-                    
-                    // Add school markers with distance
-                    result.schools.forEach((school, index) => {
-                        addSchoolMarker(school, index === 0); // Mark first as nearest
-                    });
-                    
-                    // Fit map to show user and nearest schools
-                    const allMarkers = [userMarker, ...schoolMarkers.slice(0, 3)]; // Show top 3
-                    const group = new L.featureGroup(allMarkers);
-                    map.fitBounds(group.getBounds().pad(0.2));
-                    
-                    updateMapInfo(result.schools.length, `Your location: ${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}`);
-                    showToast(`Found ${result.schools.length} schools. Nearest is ${result.schools[0].distance}km away`, 'success');
-                } else {
-                    throw new Error(result.error || 'Failed to fetch schools');
-                }
-            } catch (error) {
-                console.error('Error finding nearest schools:', error);
-                showToast(error.message, 'error');
-            } finally {
-                showLoading(false);
+                // Add user location marker
+                const userPosition = { lat: userLat, lng: userLng };
+                userMarker = new google.maps.Marker({
+                    position: userPosition,
+                    map: map,
+                    title: 'Your Location',
+                    icon: {
+                        url: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png',
+                        scaledSize: new google.maps.Size(32, 32)
+                    }
+                });
+                
+                const userInfoWindow = new google.maps.InfoWindow({
+                    content: '<div class="map-popup"><h3>Your Location</h3></div>'
+                });
+                
+                userMarker.addListener('click', () => {
+                    userInfoWindow.open(map, userMarker);
+                });
+                
+                // Add nearest school marker
+                const nearestSchool = data.schools[0];
+                const schoolPosition = { lat: nearestSchool.latitude, lng: nearestSchool.longitude };
+                nearestSchoolMarker = new google.maps.Marker({
+                    position: schoolPosition,
+                    map: map,
+                    title: nearestSchool.name,
+                    icon: {
+                        url: 'https://maps.google.com/mapfiles/ms/icons/green-dot.png',
+                        scaledSize: new google.maps.Size(32, 32)
+                    }
+                });
+                
+                const schoolInfoWindow = new google.maps.InfoWindow({
+                    content: `
+                        <div class="map-popup">
+                            <h3>🎯 Nearest School</h3>
+                            <h4>${nearestSchool.name}</h4>
+                            <p><i class="fas fa-map-marker-alt"></i> ${nearestSchool.address}</p>
+                            <p><i class="fas fa-ruler"></i> Distance: ${nearestSchool.distance.toFixed(2)} km</p>
+                        </div>
+                    `
+                });
+                
+                nearestSchoolMarker.addListener('click', () => {
+                    schoolInfoWindow.open(map, nearestSchoolMarker);
+                });
+                
+                // Fit map to show both markers
+                const bounds = new google.maps.LatLngBounds();
+                bounds.extend(userPosition);
+                bounds.extend(schoolPosition);
+                map.fitBounds(bounds);
+                
+                updateMapInfo(`Found nearest school: ${nearestSchool.name} (${nearestSchool.distance.toFixed(2)} km away)`);
+            } else {
+                updateMapInfo('No schools found in the database.');
             }
-        },
-        (error) => {
-            let message = 'Unable to get your location';
-            switch(error.code) {
-                case error.PERMISSION_DENIED:
-                    message = 'Location access denied by user';
-                    break;
-                case error.POSITION_UNAVAILABLE:
-                    message = 'Location information unavailable';
-                    break;
-                case error.TIMEOUT:
-                    message = 'Location request timed out';
-                    break;
-            }
-            showToast(message, 'error');
-            showLoading(false);
+        } catch (error) {
+            console.error('Error finding nearest school:', error);
+            updateMapInfo('Error finding nearest school.');
         }
-    );
-}
-
-// Add school marker to map
-function addSchoolMarker(school, isNearest = false) {
-    const markerColor = isNearest ? '#10b981' : '#4f46e5'; // Green for nearest, blue for others
-    
-    const customIcon = L.divIcon({
-        html: `<div style="background-color: ${markerColor}; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
-        iconSize: [20, 20],
-        iconAnchor: [10, 10],
-        popupAnchor: [0, -10],
-        className: 'custom-marker'
+    }, (error) => {
+        console.error('Geolocation error:', error);
+        updateMapInfo('Error getting your location. Please check location permissions.');
     });
-    
-    const marker = L.marker([school.latitude, school.longitude], { icon: customIcon })
-        .addTo(map)
-        .bindPopup(`
-            <div class="popup-school-name">${escapeHtml(school.name)}</div>
-            <div class="popup-school-address">
-                <i class="fas fa-map-marker-alt"></i>
-                ${escapeHtml(school.address)}
-            </div>
-            ${school.distance !== undefined ? `
-                <div class="popup-school-distance">
-                    <i class="fas fa-route"></i>
-                    ${school.distance} km away
-                </div>
-            ` : ''}
-        `);
-    
-    schoolMarkers.push(marker);
-    return marker;
 }
 
-// Add user location marker
-function addUserMarker(lat, lng) {
-    if (userMarker) {
-        map.removeLayer(userMarker);
-    }
-    
-    const userIcon = L.divIcon({
-        html: `<div style="background-color: #06b6d4; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8],
-        popupAnchor: [0, -8],
-        className: 'user-marker'
-    });
-    
-    userMarker = L.marker([lat, lng], { icon: userIcon })
-        .addTo(map)
-        .bindPopup('<div class="popup-school-name">Your Location</div>');
-    
-    return userMarker;
-}
-
-// Clear all school markers
-function clearSchoolMarkers() {
-    schoolMarkers.forEach(marker => {
-        map.removeLayer(marker);
-    });
-    schoolMarkers = [];
-}
-
-// Clear entire map
+// Clear all markers from map
 function clearMap() {
-    clearSchoolMarkers();
     if (userMarker) {
-        map.removeLayer(userMarker);
+        userMarker.setMap(null);
         userMarker = null;
     }
-    updateMapInfo(0, 'Location not set');
-    showToast('Map cleared', 'success');
+    
+    schoolMarkers.forEach(marker => {
+        marker.setMap(null);
+    });
+    schoolMarkers = [];
+    
+    if (nearestSchoolMarker) {
+        nearestSchoolMarker.setMap(null);
+        nearestSchoolMarker = null;
+    }
+    
+    updateMapInfo('Map cleared.');
 }
 
 // Update map info display
-function updateMapInfo(schoolCount, locationStatus) {
-    const schoolsOnMapElement = document.getElementById('schools-on-map');
-    const userLocationStatusElement = document.getElementById('user-location-status');
-    
-    if (schoolsOnMapElement) {
-        schoolsOnMapElement.textContent = schoolCount;
-    }
-    
-    if (userLocationStatusElement) {
-        userLocationStatusElement.textContent = locationStatus;
+function updateMapInfo(message) {
+    const mapInfoElement = document.getElementById('map-info');
+    if (mapInfoElement) {
+        mapInfoElement.textContent = message;
     }
 }
+
+// Global function for Google Maps callback
+window.initMap = initMap;
 
 // Global function for button clicks
 window.showSection = showSection;

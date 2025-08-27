@@ -277,6 +277,13 @@ app.get("/listSchools", (req, res) => {
   }
 });
 
+// API endpoint to get Google Maps API key
+app.get("/api/config", (req, res) => {
+  res.json({
+    googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || ""
+  });
+});
+
 // Serve the main HTML file for the root route
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
