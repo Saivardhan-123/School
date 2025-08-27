@@ -1,0 +1,267 @@
+{
+	"info": {
+		"_postman_id": "school-management-api-collection",
+		"name": "School Management API",
+		"description": "Collection for testing School Management APIs - Add School and List Schools with proximity sorting",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Add School",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"Delhi Public School\",\n  \"address\": \"Sector 45, Gurgaon, Haryana\",\n  \"latitude\": 28.4595,\n  \"longitude\": 77.0266\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/addSchool",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"addSchool"
+					]
+				},
+				"description": "Add a new school to the database with name, address, latitude, and longitude"
+			},
+			"response": [
+				{
+					"name": "Success Response",
+					"originalRequest": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Delhi Public School\",\n  \"address\": \"Sector 45, Gurgaon, Haryana\",\n  \"latitude\": 28.4595,\n  \"longitude\": 77.0266\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3000/addSchool",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"addSchool"
+							]
+						}
+					},
+					"status": "Created",
+					"code": 201,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"cookie": [],
+					"body": "{\n  \"message\": \"School added successfully\",\n  \"schoolId\": 1,\n  \"school\": {\n    \"id\": 1,\n    \"name\": \"Delhi Public School\",\n    \"address\": \"Sector 45, Gurgaon, Haryana\",\n    \"latitude\": 28.4595,\n    \"longitude\": 77.0266\n  }\n}"
+				}
+			]
+		},
+		{
+			"name": "Add School - Validation Error",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"\",\n  \"address\": \"Test Address\",\n  \"latitude\": \"invalid\",\n  \"longitude\": 77.0266\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/addSchool",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"addSchool"
+					]
+				},
+				"description": "Test validation errors for invalid input data"
+			},
+			"response": []
+		},
+		{
+			"name": "List Schools by Proximity",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/listSchools?latitude=28.6139&longitude=77.2090",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"listSchools"
+					],
+					"query": [
+						{
+							"key": "latitude",
+							"value": "28.6139",
+							"description": "User's latitude (Delhi coordinates)"
+						},
+						{
+							"key": "longitude",
+							"value": "77.2090",
+							"description": "User's longitude (Delhi coordinates)"
+						}
+					]
+				},
+				"description": "Get all schools sorted by proximity to user's location (Delhi coordinates in this example)"
+			},
+			"response": [
+				{
+					"name": "Success Response",
+					"originalRequest": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3000/listSchools?latitude=28.6139&longitude=77.2090",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"listSchools"
+							],
+							"query": [
+								{
+									"key": "latitude",
+									"value": "28.6139"
+								},
+								{
+									"key": "longitude",
+									"value": "77.2090"
+								}
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"cookie": [],
+					"body": "{\n  \"userLocation\": {\n    \"latitude\": 28.6139,\n    \"longitude\": 77.2090\n  },\n  \"totalSchools\": 5,\n  \"schools\": [\n    {\n      \"id\": 3,\n      \"name\": \"Modern School\",\n      \"address\": \"Barakhamba Road, New Delhi\",\n      \"latitude\": 28.6139,\n      \"longitude\": 77.209,\n      \"distance\": 0\n    },\n    {\n      \"id\": 4,\n      \"name\": \"St. Columba School\",\n      \"address\": \"Ashok Place, New Delhi\",\n      \"latitude\": 28.6304,\n      \"longitude\": 77.2177,\n      \"distance\": 1.85\n    }\n  ]\n}"
+				}
+			]
+		},
+		{
+			"name": "List Schools - Missing Parameters",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/listSchools",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"listSchools"
+					]
+				},
+				"description": "Test error handling when latitude/longitude parameters are missing"
+			},
+			"response": []
+		},
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						""
+					]
+				},
+				"description": "Check if the API server is running"
+			},
+			"response": [
+				{
+					"name": "Success Response",
+					"originalRequest": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3000/",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								""
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "html",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "text/html"
+						}
+					],
+					"cookie": [],
+					"body": "✅ School Management API is running"
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000",
+			"type": "string",
+			"description": "Base URL for the School Management API"
+		}
+	]
+}
