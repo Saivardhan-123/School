@@ -1,8 +1,8 @@
 require('dotenv').config();
 
-// Check if database credentials are provided
-if (!process.env.DB_PASSWORD && !process.env.DATABASE_URL) {
-  console.log("⚠️ No database credentials found, using in-memory storage");
+// Check if database credentials are provided or if we should attempt connection
+if (!process.env.DB_HOST && !process.env.DATABASE_URL) {
+  console.log("⚠️ No database host configured, using in-memory storage");
   module.exports = null;
 } else {
   // MySQL connection
