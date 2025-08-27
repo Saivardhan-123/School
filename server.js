@@ -4,7 +4,20 @@ const bodyParser = require("body-parser");
 const cors = require("cors");
 const path = require("path");
 
-// In-memory database for demo deployment
+// Try to connect to database, fallback to in-memory if not available
+let db = null;
+let useDatabase = false;
+
+try {
+  db = require("./db");
+  useDatabase = true;
+  console.log("✅ Using MySQL Database");
+} catch (error) {
+  console.log("⚠️ Database not available, using in-memory storage");
+  useDatabase = false;
+}
+
+// In-memory fallback data
 let schools = [
   {
     id: 1,
@@ -116,28 +129,51 @@ app.post("/addSchool", (req, res) => {
       return res.status(400).json({ error: "Longitude must be between -180 and 180" });
     }
 
-    const newSchool = {
-      id: nextSchoolId++,
-      name: name.trim(),
-      address: address.trim(),
-      latitude: lat,
-      longitude: lon,
-      created_at: new Date().toISOString()
-    };
+    if (useDatabase && db) {
+      // Use MySQL database
+      const sql = "INSERT INTO schools (name, address, latitude, longitude) VALUES (?, ?, ?, ?)";
+      db.query(sql, [name.trim(), address.trim(), lat, lon], (err, result) => {
+        if (err) {
+          console.error('Database error:', err);
+          return res.status(500).json({ error: "Failed to add school to database" });
+        }
+        res.status(201).json({ 
+          message: "School added successfully", 
+          schoolId: result.insertId,
+          school: {
+            id: result.insertId,
+            name: name.trim(),
+            address: address.trim(),
+            latitude: lat,
+            longitude: lon
+          }
+        });
+      });
+    } else {
+      // Use in-memory storage
+      const newSchool = {
+        id: nextSchoolId++,
+        name: name.trim(),
+        address: address.trim(),
+        latitude: lat,
+        longitude: lon,
+        created_at: new Date().toISOString()
+      };
 
-    schools.push(newSchool);
+      schools.push(newSchool);
 
-    res.status(201).json({ 
-      message: "School added successfully", 
-      schoolId: newSchool.id,
-      school: {
-        id: newSchool.id,
-        name: newSchool.name,
-        address: newSchool.address,
-        latitude: newSchool.latitude,
-        longitude: newSchool.longitude
-      }
-    });
+      res.status(201).json({ 
+        message: "School added successfully", 
+        schoolId: newSchool.id,
+        school: {
+          id: newSchool.id,
+          name: newSchool.name,
+          address: newSchool.address,
+          latitude: newSchool.latitude,
+          longitude: newSchool.longitude
+        }
+      });
+    }
   } catch (error) {
     console.error('Server error:', error);
     res.status(500).json({ error: "Internal server error" });
@@ -184,23 +220,52 @@ app.get("/listSchools", (req, res) => {
       return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     };
 
-    // Attach distance to each school
-    const schoolsWithDistance = schools.map(school => ({
-      ...school,
-      distance: parseFloat(haversine(userLat, userLon, school.latitude, school.longitude).toFixed(2))
-    }));
+    if (useDatabase && db) {
+      // Use MySQL database
+      const sql = "SELECT * FROM schools";
+      db.query(sql, (err, results) => {
+        if (err) {
+          console.error('Database error:', err);
+          return res.status(500).json({ error: "Failed to fetch schools from database" });
+        }
 
-    // Sort by distance (closest first)
-    schoolsWithDistance.sort((a, b) => a.distance - b.distance);
+        // Attach distance to each school
+        const schoolsWithDistance = results.map(school => ({
+          ...school,
+          distance: parseFloat(haversine(userLat, userLon, school.latitude, school.longitude).toFixed(2))
+        }));
 
-    res.json({
-      userLocation: {
-        latitude: userLat,
-        longitude: userLon
-      },
-      totalSchools: schoolsWithDistance.length,
-      schools: schoolsWithDistance
-    });
+        // Sort by distance (closest first)
+        schoolsWithDistance.sort((a, b) => a.distance - b.distance);
+
+        res.json({
+          userLocation: {
+            latitude: userLat,
+            longitude: userLon
+          },
+          totalSchools: schoolsWithDistance.length,
+          schools: schoolsWithDistance
+        });
+      });
+    } else {
+      // Use in-memory storage
+      const schoolsWithDistance = schools.map(school => ({
+        ...school,
+        distance: parseFloat(haversine(userLat, userLon, school.latitude, school.longitude).toFixed(2))
+      }));
+
+      // Sort by distance (closest first)
+      schoolsWithDistance.sort((a, b) => a.distance - b.distance);
+
+      res.json({
+        userLocation: {
+          latitude: userLat,
+          longitude: userLon
+        },
+        totalSchools: schoolsWithDistance.length,
+        schools: schoolsWithDistance
+      });
+    }
   } catch (error) {
     console.error('Server error:', error);
     res.status(500).json({ error: "Internal server error" });

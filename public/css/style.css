@@ -663,6 +663,155 @@ code {
     }
 }
 
+/* Map Styles */
+.map-container {
+    background: var(--white);
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    margin-bottom: 2rem;
+}
+
+.map-controls {
+    padding: 1.5rem;
+    background: var(--gray-100);
+    border-bottom: 1px solid var(--gray-200);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.control-group {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.map-info {
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+    color: var(--gray-700);
+}
+
+.text-primary {
+    color: var(--primary-color);
+}
+
+.text-secondary {
+    color: var(--secondary-color);
+}
+
+.interactive-map {
+    height: 500px;
+    width: 100%;
+    position: relative;
+}
+
+.map-legend {
+    padding: 1rem 1.5rem;
+    background: var(--white);
+    border-top: 1px solid var(--gray-200);
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--gray-600);
+}
+
+.legend-marker {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--white);
+    box-shadow: var(--shadow-sm);
+}
+
+.school-marker {
+    background: var(--primary-color);
+}
+
+.user-marker {
+    background: var(--secondary-color);
+}
+
+.nearest-marker {
+    background: var(--success-color);
+}
+
+/* Leaflet popup customization */
+.leaflet-popup-content-wrapper {
+    border-radius: var(--border-radius);
+    box-shadow: var(--shadow-lg);
+}
+
+.leaflet-popup-content {
+    margin: 1rem;
+    font-family: 'Inter', sans-serif;
+}
+
+.popup-school-name {
+    font-weight: 700;
+    color: var(--dark-color);
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+}
+
+.popup-school-address {
+    color: var(--gray-600);
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.popup-school-distance {
+    color: var(--primary-color);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+@media (max-width: 768px) {
+    .map-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .control-group {
+        justify-content: center;
+    }
+
+    .map-info {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .interactive-map {
+        height: 400px;
+    }
+
+    .map-legend {
+        justify-content: center;
+    }
+}
+
 @media (max-width: 480px) {
     .container {
         padding: 0 0.5rem;
@@ -684,5 +833,18 @@ code {
 
     .stat-card {
         padding: 1rem;
+    }
+
+    .interactive-map {
+        height: 350px;
+    }
+
+    .control-group {
+        flex-direction: column;
+    }
+
+    .map-legend {
+        flex-direction: column;
+        gap: 0.75rem;
     }
 }

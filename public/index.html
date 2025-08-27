@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="css/style.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
     <!-- Navigation -->
@@ -28,6 +30,10 @@
                 <a href="#find-schools" class="nav-link" data-section="find-schools">
                     <i class="fas fa-search"></i>
                     <span>Find Schools</span>
+                </a>
+                <a href="#map-view" class="nav-link" data-section="map-view">
+                    <i class="fas fa-map"></i>
+                    <span>Map View</span>
                 </a>
                 <a href="#api-docs" class="nav-link" data-section="api-docs">
                     <i class="fas fa-code"></i>
@@ -192,6 +198,62 @@
 
                     <div id="schools-results" class="schools-grid"></div>
                     <div id="search-result" class="result-message"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Map View Section -->
+        <section id="map-view" class="section">
+            <div class="container">
+                <div class="section-header">
+                    <h2><i class="fas fa-map"></i> Interactive School Map</h2>
+                    <p>Visualize school locations on an interactive map with real-time data</p>
+                </div>
+
+                <div class="map-container">
+                    <div class="map-controls">
+                        <div class="control-group">
+                            <button id="show-all-schools" class="btn btn-primary">
+                                <i class="fas fa-eye"></i>
+                                Show All Schools
+                            </button>
+                            <button id="find-nearest" class="btn btn-secondary">
+                                <i class="fas fa-crosshairs"></i>
+                                Find Nearest to Me
+                            </button>
+                            <button id="clear-map" class="btn btn-secondary">
+                                <i class="fas fa-eraser"></i>
+                                Clear Map
+                            </button>
+                        </div>
+                        <div class="map-info">
+                            <div class="info-item">
+                                <i class="fas fa-school text-primary"></i>
+                                <span id="schools-on-map">0</span> Schools on Map
+                            </div>
+                            <div class="info-item">
+                                <i class="fas fa-location-dot text-secondary"></i>
+                                <span id="user-location-status">Location not set</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="school-map" class="interactive-map"></div>
+                    
+                    <div class="map-legend">
+                        <div class="legend-item">
+                            <div class="legend-marker school-marker"></div>
+                            <span>School Location</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-marker user-marker"></div>
+                            <span>Your Location</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-marker nearest-marker"></div>
+                            <span>Nearest School</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
