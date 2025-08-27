@@ -5,7 +5,7 @@ if (!process.env.DB_PASSWORD && !process.env.DATABASE_URL) {
   console.log("⚠️ No database credentials found, using in-memory storage");
   module.exports = null;
 } else {
-  // Only require mysql2 and attempt connection if credentials exist
+  // MySQL connection
   const mysql = require("mysql2");
   
   const db = mysql.createConnection({
@@ -18,7 +18,7 @@ if (!process.env.DB_PASSWORD && !process.env.DATABASE_URL) {
 
   db.connect(err => {
     if (err) {
-      console.error("❌ Database connection failed:", err.message);
+      console.error("❌ MySQL connection failed:", err.message);
       console.log("⚠️ Falling back to in-memory storage");
     } else {
       console.log("✅ Connected to MySQL Database");
